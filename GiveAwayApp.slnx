@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="GiveAwayApp.ApiService/GiveAwayApp.ApiService.csproj" />
+  <Project Path="GiveAwayApp.AppHost/GiveAwayApp.AppHost.csproj" />
+  <Project Path="GiveAwayApp.ServiceDefaults/GiveAwayApp.ServiceDefaults.csproj" />
+  <Project Path="GiveAwayApp.Web/GiveAwayApp.Web.csproj" />
+</Solution>
