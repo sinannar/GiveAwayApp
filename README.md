@@ -1,47 +1,116 @@
 # GiveAwayApp
 
-Short-lived giveaway application for meetups and workshops.
+Short-lived giveaway application for meetups and workshops. Attendees join events from a browser portal and watch winners appear live as draws complete. No accounts, no database — everything resets when the server restarts.
+
+## Architecture
+
+Two services orchestrated by [.NET Aspire](https://learn.microsoft.com/dotnet/aspire/):
+
+```
+GiveAwayApp.AppHost          ← Aspire orchestrator (AppHost.cs, not Program.cs)
+├── apiservice               ← GiveAwayApp.ApiService
+│   ├── Minimal API          /api/events/*
+│   ├── SignalR hub          /hubs/giveaway
+│   └── InMemoryGiveawayStore  (all state, in-process)
+└── webfrontend              ← GiveAwayApp.Web
+    ├── Blazor Server        /        attendee portal
+    └── Blazor Server        /admin   password-gated admin portal
+```
+
+`GiveAwayApp.ServiceDefaults` is a shared library providing OpenTelemetry, service discovery, HTTP resilience, and health check registration to both services.
+
+### Giveaway event lifecycle
+
+```
+Draft → Open ↔ Closed → Drawn → Published
+```
+
+State transitions are enforced in `InMemoryGiveawayStore` and return HTTP 409 on invalid transitions.
+
+### Realtime updates
+
+The API broadcasts `EventChanged` messages over SignalR to per-event groups. The Blazor frontend subscribes via `GiveawayHubClient` and refreshes state without polling.
 
 ## Run locally
 
-- `aspire run`
-- or use background mode: `aspire start --non-interactive`
+**Prerequisites:** [.NET Aspire CLI](https://learn.microsoft.com/dotnet/aspire/fundamentals/aspire-sdk-health) and .NET 9 SDK.
 
-The AppHost lives at `GiveAwayApp.AppHost/AppHost.cs` and composes:
+```bash
+aspire run
+```
 
-- `apiservice`: minimal API + SignalR hub + in-memory event/application/draw store
-- `webfrontend`: attendee-first Blazor Server portal with hidden `/admin` route
+This starts both services with Aspire handling service discovery and wiring. The Aspire dashboard URL is printed to the terminal.
+
+Background mode:
+
+```bash
+aspire start --non-interactive   # start
+aspire stop --non-interactive    # stop
+```
+
+If HTTPS endpoints fail due to dev cert issues:
+
+```bash
+aspire certs clean
+aspire certs trust
+```
+
+> **Note:** Do not run `GiveAwayApp.Web` standalone — its API client uses `https+http://apiservice`, which only resolves inside the Aspire AppHost.
+
+## Build & test
+
+```bash
+dotnet restore GiveAwayApp.slnx
+dotnet build GiveAwayApp.slnx -c Debug
+dotnet test GiveAwayApp.slnx      # no-op — no test projects yet
+```
+
+The solution file uses the `.slnx` format (not `.sln`).
 
 ## Portal behavior
 
-- `/` is the attendee portal.
-- Attendee display name, email, joined events, and admin unlock state are kept in browser session storage.
-- `/admin` exists, but it is password-gated and intentionally not linked from the attendee portal.
-- Admin password comes from configuration key `Admin:Password`.
-  - Default local value: `4dm!n`
-  - Override via appsettings or environment variables in other environments.
+- **`/`** — Attendee portal. Attendees sign in once per browser session (name + email), join open events, and watch winners update live.
+- **`/admin`** — Admin portal. Password-gated, not linked from the attendee portal. Manages the full event lifecycle: create → open → close → draw → publish.
+- Admin password is set via `Admin:Password` in configuration (default: `4dm!n`). Override via `appsettings.json` or environment variable.
+- All attendee state (profile, joined events, admin auth) is stored in browser `sessionStorage` — it clears when the tab closes.
 
-## Build
+## Contributing
 
-- `dotnet restore GiveAwayApp.slnx`
-- `dotnet build GiveAwayApp.slnx -c Debug`
+This project is built with:
 
-## Test
+- **[.NET Aspire](https://learn.microsoft.com/dotnet/aspire/)** — local orchestration, service discovery, and observability.
+- **[OpenSpec](https://github.com/openspec)** + **[OpenCode](https://opencode.ai/)** — AI-assisted spec-driven development workflow.
+- **[GitHub Copilot CLI](https://githubnext.com/projects/copilot-cli)** — terminal-based AI assistance.
 
-- `dotnet test GiveAwayApp.slnx`
+### Making changes with OpenSpec
 
-There are currently no test projects in the solution, so the command completes without running tests.
+This repo uses an OpenSpec spec-driven workflow. The active commands are `propose`, `apply`, and `archive`:
 
-## Deployment
+1. **Propose** — describe the change and generate a proposal + task breakdown:
+   ```
+   openspec propose
+   ```
 
-The app is designed to avoid hardcoded environment values and to keep Aspire service discovery in place.
+2. **Apply** — implement the tasks from the proposal:
+   ```
+   openspec apply
+   ```
 
-To inspect deployment options:
+3. **Archive** — once implementation is complete and verified, archive the change (moves it to `openspec/changes/archive/`):
+   ```
+   openspec archive
+   ```
 
-- `aspire deploy --help`
+Active changes live in `openspec/changes/`. Specs live in `openspec/specs/`. The config is at `openspec/config.yaml`.
 
-To deploy the AppHost with Aspire CLI:
+### Design principles
 
-- `aspire deploy --apphost GiveAwayApp.AppHost/GiveAwayApp.AppHost.csproj`
+- Prefer **SignalR** for realtime updates over polling.
+- Keep storage **in-memory** — this app is intentionally ephemeral for short-lived event sessions. Avoid provisioning cloud databases or caches.
+- Cross-cutting concerns (OTel, health, resilience) belong in `GiveAwayApp.ServiceDefaults/Extensions.cs`.
+- Health endpoints (`/health`, `/alive`) are only mapped in `Development` — keep them available when changing middleware.
 
-This repo intentionally keeps persistence in-memory to avoid provisioning a database for short-lived event sessions.
+## Future plans
+
+- **Azure deployment** — The app avoids hardcoded environment values and keeps Aspire service discovery in place, making it ready for `aspire deploy` targeting Azure Container Apps or similar.
+- **Dev tunnels** — Expose the local Aspire setup via [dev tunnels](https://learn.microsoft.com/azure/developer/dev-tunnels/) so remote attendees can join without a full deployment.
