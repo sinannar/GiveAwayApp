@@ -2,9 +2,23 @@
 
 Short-lived giveaway application for meetups and workshops. Attendees join events from a browser portal and watch winners appear live as draws complete. No accounts, no database — everything resets when the server restarts.
 
+## Screenshots
+
+**Attendee portal — sign-in**
+
+![Attendee portal sign-in](docs/screenshots/attendee-portal.png)
+
+**Admin portal — password gate**
+
+![Admin portal login](docs/screenshots/admin-login.png)
+
+**Admin portal — event management**
+
+![Admin portal dashboard](docs/screenshots/admin-dashboard.png)
+
 ## Architecture
 
-Two services orchestrated by [.NET Aspire](https://learn.microsoft.com/dotnet/aspire/):
+Two services orchestrated by [.NET Aspire](https://aspire.dev/):
 
 ```
 GiveAwayApp.AppHost          ← Aspire orchestrator (AppHost.cs, not Program.cs)
@@ -33,7 +47,7 @@ The API broadcasts `EventChanged` messages over SignalR to per-event groups. The
 
 ## Run locally
 
-**Prerequisites:** [.NET Aspire CLI](https://learn.microsoft.com/dotnet/aspire/fundamentals/aspire-sdk-health) and .NET 9 SDK.
+**Prerequisites:** [.NET Aspire CLI](https://aspire.dev/) and .NET 9 SDK.
 
 ```bash
 aspire run
@@ -78,9 +92,9 @@ The solution file uses the `.slnx` format (not `.sln`).
 
 This project is built with:
 
-- **[.NET Aspire](https://learn.microsoft.com/dotnet/aspire/)** — local orchestration, service discovery, and observability.
-- **[OpenSpec](https://github.com/openspec)** + **[OpenCode](https://opencode.ai/)** — AI-assisted spec-driven development workflow.
-- **[GitHub Copilot CLI](https://githubnext.com/projects/copilot-cli)** — terminal-based AI assistance.
+- **[.NET Aspire](https://aspire.dev/)** — local orchestration, service discovery, and observability.
+- **[OpenSpec](https://openspec.dev/)** + **[OpenCode](https://opencode.ai/)** — AI-assisted spec-driven development workflow.
+- **[GitHub Copilot](https://github.com/features/copilot)** / **[GitHub Copilot CLI](https://github.com/features/copilot/cli/)** — AI assistance in the editor and terminal.
 
 ### Making changes with OpenSpec
 
