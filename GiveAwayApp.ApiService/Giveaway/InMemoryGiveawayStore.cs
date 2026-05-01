@@ -15,7 +15,7 @@ public sealed class InMemoryGiveawayStore(IGiveawayNotifier notifier) : IGiveawa
         lock (_sync)
         {
             return _events.Values
-                .OrderBy(item => item.ScheduledAt)
+                .OrderByDescending(item => item.CreatedAt)
                 .ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
                 .Select(Clone)
                 .ToArray();
@@ -64,7 +64,7 @@ public sealed class InMemoryGiveawayStore(IGiveawayNotifier notifier) : IGiveawa
 
     public async Task<GiveawayEvent> CreateEventAsync(CreateGiveawayEventRequest request, CancellationToken cancellationToken = default)
     {
-        ValidateEventRequest(request.Name, request.ScheduledAt, request.WinnerCount);
+        ValidateEventRequest(request.Name, request.WinnerCount);
 
         GiveawayEvent created;
         lock (_sync)
@@ -74,9 +74,7 @@ public sealed class InMemoryGiveawayStore(IGiveawayNotifier notifier) : IGiveawa
                 Guid.NewGuid(),
                 request.Name.Trim(),
                 Clean(request.Description),
-                Clean(request.Location),
                 Clean(request.GiftDescription),
-                request.ScheduledAt,
                 request.WinnerCount,
                 GiveawayEventState.Draft,
                 now,
@@ -92,7 +90,7 @@ public sealed class InMemoryGiveawayStore(IGiveawayNotifier notifier) : IGiveawa
 
     public async Task<GiveawayEvent> UpdateEventAsync(Guid eventId, UpdateGiveawayEventRequest request, CancellationToken cancellationToken = default)
     {
-        ValidateEventRequest(request.Name, request.ScheduledAt, request.WinnerCount);
+        ValidateEventRequest(request.Name, request.WinnerCount);
 
         GiveawayEvent updated;
         lock (_sync)
@@ -102,9 +100,7 @@ public sealed class InMemoryGiveawayStore(IGiveawayNotifier notifier) : IGiveawa
             {
                 Name = request.Name.Trim(),
                 Description = Clean(request.Description),
-                Location = Clean(request.Location),
                 GiftDescription = Clean(request.GiftDescription),
-                ScheduledAt = request.ScheduledAt,
                 WinnerCount = request.WinnerCount,
                 UpdatedAt = DateTimeOffset.UtcNow
             };
@@ -273,7 +269,7 @@ public sealed class InMemoryGiveawayStore(IGiveawayNotifier notifier) : IGiveawa
         return existing;
     }
 
-    private static void ValidateEventRequest(string? name, DateTimeOffset scheduledAt, int winnerCount)
+    private static void ValidateEventRequest(string? name, int winnerCount)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -283,11 +279,6 @@ public sealed class InMemoryGiveawayStore(IGiveawayNotifier notifier) : IGiveawa
         if (winnerCount <= 0)
         {
             throw new GiveawayOperationException("Winner count must be greater than zero.", (int)HttpStatusCode.BadRequest);
-        }
-
-        if (scheduledAt == default)
-        {
-            throw new GiveawayOperationException("A scheduled date and time is required.", (int)HttpStatusCode.BadRequest);
         }
     }
 

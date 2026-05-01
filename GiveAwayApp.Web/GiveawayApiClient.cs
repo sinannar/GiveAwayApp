@@ -78,9 +78,7 @@ public sealed record GiveawayEventSummaryDto(
     Guid Id,
     string Name,
     string? Description,
-    string? Location,
     string? GiftDescription,
-    DateTimeOffset ScheduledAt,
     int WinnerCount,
     GiveawayEventStateDto State,
     int ApplicationCount,
@@ -90,9 +88,7 @@ public sealed record GiveawayEventDetailDto(
     Guid Id,
     string Name,
     string? Description,
-    string? Location,
     string? GiftDescription,
-    DateTimeOffset ScheduledAt,
     int WinnerCount,
     GiveawayEventStateDto State,
     int ApplicationCount,
@@ -107,17 +103,13 @@ public sealed record EventChangedMessage(Guid EventId, string ChangeType);
 public sealed record CreateGiveawayEventRequest(
     string Name,
     string? Description,
-    string? Location,
     string? GiftDescription,
-    DateTimeOffset ScheduledAt,
     int WinnerCount);
 
 public sealed record UpdateGiveawayEventRequest(
     string Name,
     string? Description,
-    string? Location,
     string? GiftDescription,
-    DateTimeOffset ScheduledAt,
     int WinnerCount);
 
 public sealed record SubmitApplicationRequest(string DisplayName, string Email, string? Note);
@@ -129,9 +121,7 @@ public sealed class EditGiveawayEventModel
     public Guid? Id { get; set; }
     public string Name { get; set; } = string.Empty;
     public string? Description { get; set; }
-    public string? Location { get; set; }
     public string? GiftDescription { get; set; }
-    public DateTimeOffset ScheduledAt { get; set; } = DateTimeOffset.UtcNow.AddDays(7);
     public int WinnerCount { get; set; } = 1;
 
     public static EditGiveawayEventModel FromDetail(GiveawayEventDetailDto detail)
@@ -141,18 +131,16 @@ public sealed class EditGiveawayEventModel
             Id = detail.Id,
             Name = detail.Name,
             Description = detail.Description,
-            Location = detail.Location,
             GiftDescription = detail.GiftDescription,
-            ScheduledAt = detail.ScheduledAt,
             WinnerCount = detail.WinnerCount
         };
     }
 
     public CreateGiveawayEventRequest ToCreateRequest()
-        => new(Name, Description, Location, GiftDescription, ScheduledAt, WinnerCount);
+        => new(Name, Description, GiftDescription, WinnerCount);
 
     public UpdateGiveawayEventRequest ToUpdateRequest()
-        => new(Name, Description, Location, GiftDescription, ScheduledAt, WinnerCount);
+        => new(Name, Description, GiftDescription, WinnerCount);
 }
 
 public sealed class ApplyForGiveawayModel

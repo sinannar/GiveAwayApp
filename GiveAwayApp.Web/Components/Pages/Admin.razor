@@ -4,178 +4,237 @@
 
 @inject GiveawayApiClient ApiClient
 @inject GiveawayHubClient HubClient
+@inject ISessionStateStore SessionStateStore
+@inject IOptions<AdminOptions> AdminOptions
 
 <PageTitle>Admin</PageTitle>
 
-<h1>Giveaway Admin</h1>
-
-<p class="text-secondary">Create meetup events, manage the application window, run the draw, and publish winners.</p>
-
-@if (!string.IsNullOrWhiteSpace(errorMessage))
+@if (!isReady)
 {
-    <div class="alert alert-danger">@errorMessage</div>
+    <div class="card border-0 shadow-sm rounded-4 p-4">
+        <p class="mb-0">Loading admin access...</p>
+    </div>
 }
+else if (!isAuthenticated)
+{
+    <section class="card border-0 shadow-sm rounded-4 portal-card">
+        <div class="card-body p-4 p-lg-5">
+            <div class="row g-4 align-items-center">
+                <div class="col-lg-6">
+                    <h1 class="display-6 fw-semibold mb-3">Admin access</h1>
+                    <p class="text-secondary">This route is intentionally hidden from the attendee portal. Enter the admin password to manage events.</p>
 
-<div class="row g-4">
-    <div class="col-lg-5">
-        <section class="card shadow-sm border-0">
-            <div class="card-body">
-                <h2 class="h4">@(editModel.Id is null ? "Create event" : "Update event")</h2>
-
-                <EditForm Model="editModel" OnValidSubmit="SaveAsync">
-                    <DataAnnotationsValidator />
-                    <div class="mb-3">
-                        <label class="form-label">Event name</label>
-                        <InputText class="form-control" @bind-Value="editModel.Name" />
+                    <EditForm Model="passwordModel" OnValidSubmit="UnlockAdminAsync">
+                        <DataAnnotationsValidator />
+                        <div class="mb-3">
+                            <label class="form-label">Admin password</label>
+                            <InputText class="form-control form-control-lg" type="password" @bind-Value="passwordModel.Password" />
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(authError))
+                        {
+                            <div class="alert alert-danger">@authError</div>
+                        }
+                        <button class="btn btn-dark btn-lg">Unlock admin</button>
+                    </EditForm>
+                </div>
+                <div class="col-lg-6">
+                    <div class="event-note rounded-4 p-4 h-100">
+                        <h2 class="h4">Configuration</h2>
+                        <p class="mb-0">Set `Admin:Password` in `appsettings.json` or override it with an environment variable for non-local environments.</p>
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label">Scheduled time</label>
-                        <InputDate Type="InputDateType.DateTimeLocal" class="form-control" @bind-Value="scheduledAtLocal" />
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Location</label>
-                        <InputText class="form-control" @bind-Value="editModel.Location" />
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Gift</label>
-                        <InputText class="form-control" @bind-Value="editModel.GiftDescription" />
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Winner count</label>
-                        <InputNumber class="form-control" @bind-Value="editModel.WinnerCount" />
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Description</label>
-                        <InputTextArea class="form-control" rows="4" @bind-Value="editModel.Description" />
-                    </div>
-                    <div class="d-flex gap-2">
-                        <button class="btn btn-primary" disabled="@isSaving">@(isSaving ? "Saving..." : "Save event")</button>
-                        <button class="btn btn-outline-secondary" type="button" @onclick="ResetForm">Reset</button>
-                    </div>
-                </EditForm>
+                </div>
             </div>
-        </section>
+        </div>
+    </section>
+}
+else
+{
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+        <div>
+            <h1 class="display-6 fw-semibold mb-1">Event administration</h1>
+            <p class="text-secondary mb-0">Create events, open applications, run the draw, and publish winners.</p>
+        </div>
+        <button class="btn btn-outline-secondary" @onclick="LockAdminAsync">Lock admin</button>
     </div>
 
-    <div class="col-lg-7">
-        <section class="card shadow-sm border-0">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h2 class="h4 mb-0">Events</h2>
-                    <button class="btn btn-outline-primary btn-sm" @onclick="LoadAsync">Refresh</button>
-                </div>
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="alert alert-danger">@errorMessage</div>
+    }
 
-                @if (events is null)
-                {
-                    <p>Loading events...</p>
-                }
-                else if (events.Count == 0)
-                {
-                    <p class="text-secondary mb-0">No giveaway events yet.</p>
-                }
-                else
-                {
-                    <div class="list-group list-group-flush">
-                        @foreach (var item in events)
-                        {
-                            <button type="button" class="list-group-item list-group-item-action @(selectedEvent?.Id == item.Id ? "active" : null)" @onclick="() => SelectEventAsync(item.Id)">
-                                <div class="d-flex justify-content-between">
-                                    <strong>@item.Name</strong>
-                                    <span class="badge text-bg-light">@item.State</span>
-                                </div>
-                                <div class="small text-secondary">@item.Location · @item.ScheduledAt.LocalDateTime:g</div>
-                                <div class="small text-secondary">Applications: @item.ApplicationCount · Winners: @item.WinnerCountSelected/@item.WinnerCount</div>
-                            </button>
-                        }
-                    </div>
-                }
-            </div>
-        </section>
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <section class="card border-0 shadow-sm rounded-4 portal-card">
+                <div class="card-body p-4">
+                    <h2 class="h4 mb-3">@(editModel.Id is null ? "Create event" : "Update event")</h2>
 
-        @if (selectedEvent is not null)
-        {
-            <section class="card shadow-sm border-0 mt-4">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-                        <div>
-                            <h2 class="h4 mb-1">@selectedEvent.Name</h2>
-                            <div class="text-secondary">@selectedEvent.Location · @selectedEvent.ScheduledAt.LocalDateTime:f</div>
+                    <EditForm Model="editModel" OnValidSubmit="SaveAsync">
+                        <DataAnnotationsValidator />
+                        <div class="mb-3">
+                            <label class="form-label">Event name</label>
+                            <InputText class="form-control form-control-lg" @bind-Value="editModel.Name" />
                         </div>
-                        <span class="badge text-bg-dark">@selectedEvent.State</span>
-                    </div>
-
-                    <p>@selectedEvent.Description</p>
-                    <p><strong>Gift:</strong> @selectedEvent.GiftDescription</p>
-
-                    <div class="d-flex flex-wrap gap-2 mb-3">
-                        <button class="btn btn-outline-success" disabled="@(selectedEvent.State is not GiveawayEventStateDto.Draft and not GiveawayEventStateDto.Closed || isRunningAction)" @onclick="OpenApplicationsAsync">Open applications</button>
-                        <button class="btn btn-outline-warning" disabled="@(selectedEvent.State != GiveawayEventStateDto.Open || isRunningAction)" @onclick="CloseApplicationsAsync">Close applications</button>
-                        <button class="btn btn-outline-primary" disabled="@(selectedEvent.State != GiveawayEventStateDto.Closed || isRunningAction)" @onclick="RunDrawAsync">Run draw</button>
-                        <button class="btn btn-outline-dark" disabled="@(selectedEvent.State != GiveawayEventStateDto.Drawn || isRunningAction)" @onclick="PublishWinnersAsync">Publish winners</button>
-                        <button class="btn btn-outline-secondary" disabled="@isRunningAction" @onclick="LoadSelectedEventAsync">Refresh details</button>
-                    </div>
-
-                    <div class="row g-4">
-                        <div class="col-md-6">
-                            <h3 class="h5">Applicants</h3>
-                            @if (applications.Count == 0)
-                            {
-                                <p class="text-secondary">No applications yet.</p>
-                            }
-                            else
-                            {
-                                <ul class="list-group">
-                                    @foreach (var applicant in applications)
-                                    {
-                                        <li class="list-group-item">
-                                            <div class="fw-semibold">@applicant.DisplayName</div>
-                                            <div class="small text-secondary">@applicant.Email</div>
-                                        </li>
-                                    }
-                                </ul>
-                            }
+                        <div class="mb-3">
+                            <label class="form-label">Gift</label>
+                            <InputText class="form-control" @bind-Value="editModel.GiftDescription" />
                         </div>
-                        <div class="col-md-6">
-                            <h3 class="h5">Winners</h3>
-                            @if (selectedEvent.Winners.Count == 0)
-                            {
-                                <p class="text-secondary">Draw not completed yet.</p>
-                            }
-                            else
-                            {
-                                <ol class="list-group list-group-numbered">
-                                    @foreach (var winner in selectedEvent.Winners)
-                                    {
-                                        <li class="list-group-item">
-                                            <div class="fw-semibold">@winner.DisplayName</div>
-                                            <div class="small text-secondary">@winner.Email</div>
-                                        </li>
-                                    }
-                                </ol>
-                            }
+                        <div class="mb-3">
+                            <label class="form-label">Winner count</label>
+                            <InputNumber class="form-control" @bind-Value="editModel.WinnerCount" />
                         </div>
-                    </div>
+                        <div class="mb-3">
+                            <label class="form-label">Description</label>
+                            <InputTextArea class="form-control" rows="4" @bind-Value="editModel.Description" />
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button class="btn btn-primary" disabled="@isSaving">@(isSaving ? "Saving..." : "Save event")</button>
+                            <button class="btn btn-outline-secondary" type="button" @onclick="ResetForm">Reset</button>
+                        </div>
+                    </EditForm>
                 </div>
             </section>
-        }
+        </div>
+
+        <div class="col-lg-7">
+            <section class="card border-0 shadow-sm rounded-4 portal-card">
+                <div class="card-body p-4">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h2 class="h4 mb-0">Events</h2>
+                        <button class="btn btn-outline-primary btn-sm" @onclick="LoadAsync">Refresh</button>
+                    </div>
+
+                    @if (events is null)
+                    {
+                        <p>Loading events...</p>
+                    }
+                    else if (events.Count == 0)
+                    {
+                        <p class="text-secondary mb-0">No giveaway events yet.</p>
+                    }
+                    else
+                    {
+                        <div class="row g-3">
+                            @foreach (var item in events)
+                            {
+                                <div class="col-md-6">
+                                    <button type="button" class="event-card admin-event-card rounded-4 @(selectedEvent?.Id == item.Id ? "selected" : null)" @onclick="() => SelectEventAsync(item.Id)">
+                                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                            <div>
+                                                <div class="fw-semibold">@item.Name</div>
+                                                <div class="small text-secondary">@item.State</div>
+                                            </div>
+                                            <span class="badge text-bg-light">@item.WinnerCount winner@(item.WinnerCount == 1 ? string.Empty : "s")</span>
+                                        </div>
+                                        <div class="small text-secondary">Applications: @item.ApplicationCount · Winners: @item.WinnerCountSelected/@item.WinnerCount</div>
+                                    </button>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            </section>
+
+            @if (selectedEvent is not null)
+            {
+                <section class="card border-0 shadow-sm rounded-4 portal-card mt-4">
+                    <div class="card-body p-4">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                            <div>
+                                <h2 class="h4 mb-1">@selectedEvent.Name</h2>
+                                <div class="text-secondary">@selectedEvent.State · @selectedEvent.ApplicationCount applications</div>
+                            </div>
+                            <span class="badge text-bg-dark">Admin view</span>
+                        </div>
+
+                        <p>@selectedEvent.Description</p>
+                        <p><strong>Gift:</strong> @selectedEvent.GiftDescription</p>
+
+                        <div class="d-flex flex-wrap gap-2 mb-4">
+                            <button class="btn btn-outline-success" disabled="@(selectedEvent.State is not GiveawayEventStateDto.Draft and not GiveawayEventStateDto.Closed || isRunningAction)" @onclick="OpenApplicationsAsync">Open applications</button>
+                            <button class="btn btn-outline-warning" disabled="@(selectedEvent.State != GiveawayEventStateDto.Open || isRunningAction)" @onclick="CloseApplicationsAsync">Close applications</button>
+                            <button class="btn btn-outline-primary" disabled="@(selectedEvent.State != GiveawayEventStateDto.Closed || isRunningAction)" @onclick="RunDrawAsync">Run draw</button>
+                            <button class="btn btn-outline-dark" disabled="@(selectedEvent.State != GiveawayEventStateDto.Drawn || isRunningAction)" @onclick="PublishWinnersAsync">Publish winners</button>
+                            <button class="btn btn-outline-secondary" disabled="@isRunningAction" @onclick="LoadSelectedEventAsync">Refresh details</button>
+                        </div>
+
+                        <div class="row g-4">
+                            <div class="col-md-6">
+                                <h3 class="h5">Applicants</h3>
+                                @if (applications.Count == 0)
+                                {
+                                    <p class="text-secondary">No applications yet.</p>
+                                }
+                                else
+                                {
+                                    <ul class="list-group list-group-flush">
+                                        @foreach (var applicant in applications)
+                                        {
+                                            <li class="list-group-item px-0">
+                                                <div class="fw-semibold">@applicant.DisplayName</div>
+                                                <div class="small text-secondary">@applicant.Email</div>
+                                            </li>
+                                        }
+                                    </ul>
+                                }
+                            </div>
+                            <div class="col-md-6">
+                                <h3 class="h5">Winners</h3>
+                                @if (selectedEvent.Winners.Count == 0)
+                                {
+                                    <p class="text-secondary">Draw not completed yet.</p>
+                                }
+                                else
+                                {
+                                    <ol class="list-group list-group-numbered list-group-flush">
+                                        @foreach (var winner in selectedEvent.Winners)
+                                        {
+                                            <li class="list-group-item px-0">
+                                                <div class="fw-semibold">@winner.DisplayName</div>
+                                                <div class="small text-secondary">@winner.Email</div>
+                                            </li>
+                                        }
+                                    </ol>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            }
+        </div>
     </div>
-</div>
+}
 
 @code {
     private IReadOnlyList<GiveawayEventSummaryDto>? events;
     private GiveawayEventDetailDto? selectedEvent;
     private IReadOnlyList<AttendeeApplicationDto> applications = [];
     private EditGiveawayEventModel editModel = new();
-    private DateTime scheduledAtLocal = DateTime.Now.AddDays(7);
     private bool isSaving;
     private bool isRunningAction;
+    private bool isReady;
+    private bool isAuthenticated;
     private string? errorMessage;
+    private string? authError;
     private Func<Task>? unsubscribe;
+    private AdminPasswordModel passwordModel = new();
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        scheduledAtLocal = editModel.ScheduledAt.LocalDateTime;
-        await LoadAsync();
+        if (!firstRender)
+        {
+            return;
+        }
+
+        var session = await SessionStateStore.GetAsync();
+        isAuthenticated = session.AdminAuthenticated;
+        isReady = true;
+
+        if (isAuthenticated)
+        {
+            await LoadAsync();
+        }
+
+        await InvokeAsync(StateHasChanged);
     }
 
     private async Task LoadAsync()
@@ -192,8 +251,6 @@
 
     private async Task SaveAsync()
     {
-        editModel.ScheduledAt = new DateTimeOffset(
-            DateTime.SpecifyKind(scheduledAtLocal, DateTimeKind.Local));
         isSaving = true;
         await ExecuteAsync(async () =>
         {
@@ -224,7 +281,6 @@
             if (selectedEvent is not null)
             {
                 editModel = EditGiveawayEventModel.FromDetail(selectedEvent);
-                scheduledAtLocal = editModel.ScheduledAt.LocalDateTime;
                 unsubscribe = await HubClient.SubscribeAsync(selectedEvent.Id, async _ =>
                 {
                     await LoadSelectedEventAsync();
@@ -249,7 +305,6 @@
         if (selectedEvent is not null)
         {
             editModel = EditGiveawayEventModel.FromDetail(selectedEvent);
-            scheduledAtLocal = editModel.ScheduledAt.LocalDateTime;
         }
     }
 
@@ -316,7 +371,32 @@
     private void ResetForm()
     {
         editModel = new EditGiveawayEventModel();
-        scheduledAtLocal = editModel.ScheduledAt.LocalDateTime;
+        errorMessage = null;
+    }
+
+    private async Task UnlockAdminAsync()
+    {
+        authError = null;
+        if (passwordModel.Password != AdminOptions.Value.Password)
+        {
+            authError = "Incorrect password.";
+            return;
+        }
+
+        isAuthenticated = true;
+        await SessionStateStore.SetAdminAuthenticatedAsync(true);
+        await LoadAsync();
+    }
+
+    private async Task LockAdminAsync()
+    {
+        await DisposeSubscriptionAsync();
+        await SessionStateStore.LogoutAdminAsync();
+        isAuthenticated = false;
+        passwordModel = new AdminPasswordModel();
+        selectedEvent = null;
+        events = null;
+        applications = [];
         errorMessage = null;
     }
 
@@ -345,5 +425,10 @@
             await unsubscribe();
             unsubscribe = null;
         }
+    }
+
+    private sealed class AdminPasswordModel
+    {
+        public string Password { get; set; } = string.Empty;
     }
 }

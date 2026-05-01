@@ -10,7 +10,16 @@ Short-lived giveaway application for meetups and workshops.
 The AppHost lives at `GiveAwayApp.AppHost/AppHost.cs` and composes:
 
 - `apiservice`: minimal API + SignalR hub + in-memory event/application/draw store
-- `webfrontend`: Blazor Server UI for admins and attendees
+- `webfrontend`: attendee-first Blazor Server portal with hidden `/admin` route
+
+## Portal behavior
+
+- `/` is the attendee portal.
+- Attendee display name, email, joined events, and admin unlock state are kept in browser session storage.
+- `/admin` exists, but it is password-gated and intentionally not linked from the attendee portal.
+- Admin password comes from configuration key `Admin:Password`.
+  - Default local value: `4dm!n`
+  - Override via appsettings or environment variables in other environments.
 
 ## Build
 

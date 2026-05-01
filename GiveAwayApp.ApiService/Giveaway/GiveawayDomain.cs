@@ -13,9 +13,7 @@ public sealed record GiveawayEvent(
     Guid Id,
     string Name,
     string? Description,
-    string? Location,
     string? GiftDescription,
-    DateTimeOffset ScheduledAt,
     int WinnerCount,
     GiveawayEventState State,
     DateTimeOffset CreatedAt,
@@ -74,17 +72,13 @@ public sealed record EventChangedMessage(Guid EventId, string ChangeType);
 public sealed record CreateGiveawayEventRequest(
     string Name,
     string? Description,
-    string? Location,
     string? GiftDescription,
-    DateTimeOffset ScheduledAt,
     int WinnerCount);
 
 public sealed record UpdateGiveawayEventRequest(
     string Name,
     string? Description,
-    string? Location,
     string? GiftDescription,
-    DateTimeOffset ScheduledAt,
     int WinnerCount);
 
 public sealed record SubmitApplicationRequest(
@@ -108,9 +102,7 @@ public sealed record GiveawayEventSummaryResponse(
     Guid Id,
     string Name,
     string? Description,
-    string? Location,
     string? GiftDescription,
-    DateTimeOffset ScheduledAt,
     int WinnerCount,
     GiveawayEventState State,
     int ApplicationCount,
@@ -120,9 +112,7 @@ public sealed record GiveawayEventDetailResponse(
     Guid Id,
     string Name,
     string? Description,
-    string? Location,
     string? GiftDescription,
-    DateTimeOffset ScheduledAt,
     int WinnerCount,
     GiveawayEventState State,
     int ApplicationCount,

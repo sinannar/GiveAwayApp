@@ -1,5 +1,6 @@
 using GiveAwayApp.Web;
 using GiveAwayApp.Web.Components;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -19,7 +20,11 @@ builder.Services.AddHttpClient<GiveawayApiClient>(client =>
         client.BaseAddress = new("https+http://apiservice");
     });
 
+builder.Services.AddOptions<AdminOptions>()
+    .Bind(builder.Configuration.GetSection(AdminOptions.SectionName));
+
 builder.Services.AddScoped<GiveawayHubClient>();
+builder.Services.AddScoped<ISessionStateStore, BrowserSessionStateStore>();
 
 var app = builder.Build();
 

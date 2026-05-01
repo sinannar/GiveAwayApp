@@ -1,6 +1,8 @@
 html, body {
     font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-    background: linear-gradient(180deg, #fbf7ff 0%, #f4f8ff 100%);
+    background:
+        radial-gradient(circle at top, rgba(100, 136, 255, 0.16), transparent 30%),
+        linear-gradient(180deg, #f8f6ff 0%, #eef4ff 100%);
 }
 
 a, .btn-link {
@@ -31,6 +33,63 @@ a, .btn-link {
     background: rgba(255, 255, 255, 0.78);
     border: 1px solid rgba(68, 97, 202, 0.1);
     box-shadow: 0 1rem 2rem rgba(61, 71, 113, 0.08);
+}
+
+.portal-header {
+    color: white;
+    background: linear-gradient(135deg, #16144b 0%, #4b2aac 45%, #0f7cb7 100%);
+    box-shadow: 0 1.5rem 3rem rgba(24, 34, 94, 0.18);
+}
+
+.portal-card {
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(8px);
+}
+
+.session-chip {
+    min-width: 240px;
+    background: rgba(255, 255, 255, 0.9);
+    color: #0f163d;
+}
+
+.event-note {
+    background: linear-gradient(180deg, rgba(77, 96, 210, 0.08), rgba(34, 144, 194, 0.08));
+    border: 1px solid rgba(77, 96, 210, 0.12);
+}
+
+.portal-list {
+    padding-left: 1.25rem;
+}
+
+.portal-list li + li {
+    margin-top: 0.75rem;
+}
+
+.event-card {
+    width: 100%;
+    border: 1px solid rgba(52, 73, 154, 0.1);
+    background: white;
+    padding: 1rem;
+    text-align: left;
+    box-shadow: 0 0.75rem 1.5rem rgba(42, 56, 111, 0.07);
+}
+
+.event-card.selected {
+    border-color: rgba(34, 73, 211, 0.45);
+    box-shadow: 0 1rem 2rem rgba(34, 73, 211, 0.14);
+}
+
+.admin-event-card {
+    border-radius: 1rem;
+}
+
+.detail-card {
+    top: 1rem;
+}
+
+.winner-panel {
+    background: linear-gradient(180deg, rgba(255, 248, 220, 0.85), rgba(255, 255, 255, 0.95));
+    border: 1px solid rgba(210, 180, 70, 0.2);
 }
 
 h1:focus {
