@@ -30,7 +30,7 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Scheduled time</label>
-                        <InputDate class="form-control" @bind-Value="scheduledDate" />
+                        <InputDate Type="InputDateType.DateTimeLocal" class="form-control" @bind-Value="scheduledAtLocal" />
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Location</label>
@@ -166,7 +166,7 @@
     private GiveawayEventDetailDto? selectedEvent;
     private IReadOnlyList<AttendeeApplicationDto> applications = [];
     private EditGiveawayEventModel editModel = new();
-    private DateTime scheduledDate = DateTime.Today.AddDays(7);
+    private DateTime scheduledAtLocal = DateTime.Now.AddDays(7);
     private bool isSaving;
     private bool isRunningAction;
     private string? errorMessage;
@@ -174,7 +174,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        scheduledDate = editModel.ScheduledAt.LocalDateTime.Date;
+        scheduledAtLocal = editModel.ScheduledAt.LocalDateTime;
         await LoadAsync();
     }
 
@@ -192,7 +192,8 @@
 
     private async Task SaveAsync()
     {
-        editModel.ScheduledAt = new DateTimeOffset(scheduledDate, TimeSpan.Zero);
+        editModel.ScheduledAt = new DateTimeOffset(
+            DateTime.SpecifyKind(scheduledAtLocal, DateTimeKind.Local));
         isSaving = true;
         await ExecuteAsync(async () =>
         {
@@ -217,12 +218,13 @@
     {
         await ExecuteAsync(async () =>
         {
+            await DisposeSubscriptionAsync();
             selectedEvent = await ApiClient.GetEventAsync(eventId);
             applications = await ApiClient.GetApplicationsAsync(eventId) ?? [];
             if (selectedEvent is not null)
             {
                 editModel = EditGiveawayEventModel.FromDetail(selectedEvent);
-                scheduledDate = editModel.ScheduledAt.LocalDateTime.Date;
+                scheduledAtLocal = editModel.ScheduledAt.LocalDateTime;
                 unsubscribe = await HubClient.SubscribeAsync(selectedEvent.Id, async _ =>
                 {
                     await LoadSelectedEventAsync();
@@ -233,7 +235,23 @@
         });
     }
 
-    private Task LoadSelectedEventAsync() => selectedEvent is null ? Task.CompletedTask : SelectEventAsync(selectedEvent.Id);
+    private async Task LoadSelectedEventAsync()
+    {
+        if (selectedEvent is null)
+        {
+            return;
+        }
+
+        var eventId = selectedEvent.Id;
+
+        selectedEvent = await ApiClient.GetEventAsync(eventId);
+        applications = await ApiClient.GetApplicationsAsync(eventId) ?? [];
+        if (selectedEvent is not null)
+        {
+            editModel = EditGiveawayEventModel.FromDetail(selectedEvent);
+            scheduledAtLocal = editModel.ScheduledAt.LocalDateTime;
+        }
+    }
 
     private async Task OpenApplicationsAsync()
     {
@@ -298,7 +316,7 @@
     private void ResetForm()
     {
         editModel = new EditGiveawayEventModel();
-        scheduledDate = editModel.ScheduledAt.LocalDateTime.Date;
+        scheduledAtLocal = editModel.ScheduledAt.LocalDateTime;
         errorMessage = null;
     }
 
@@ -317,9 +335,15 @@
 
     public async ValueTask DisposeAsync()
     {
+        await DisposeSubscriptionAsync();
+    }
+
+    private async Task DisposeSubscriptionAsync()
+    {
         if (unsubscribe is not null)
         {
             await unsubscribe();
+            unsubscribe = null;
         }
     }
 }
