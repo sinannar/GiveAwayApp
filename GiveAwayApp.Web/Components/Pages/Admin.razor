@@ -1,0 +1,325 @@
+@page "/admin"
+@rendermode InteractiveServer
+@implements IAsyncDisposable
+
+@inject GiveawayApiClient ApiClient
+@inject GiveawayHubClient HubClient
+
+<PageTitle>Admin</PageTitle>
+
+<h1>Giveaway Admin</h1>
+
+<p class="text-secondary">Create meetup events, manage the application window, run the draw, and publish winners.</p>
+
+@if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <section class="card shadow-sm border-0">
+            <div class="card-body">
+                <h2 class="h4">@(editModel.Id is null ? "Create event" : "Update event")</h2>
+
+                <EditForm Model="editModel" OnValidSubmit="SaveAsync">
+                    <DataAnnotationsValidator />
+                    <div class="mb-3">
+                        <label class="form-label">Event name</label>
+                        <InputText class="form-control" @bind-Value="editModel.Name" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Scheduled time</label>
+                        <InputDate class="form-control" @bind-Value="scheduledDate" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Location</label>
+                        <InputText class="form-control" @bind-Value="editModel.Location" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Gift</label>
+                        <InputText class="form-control" @bind-Value="editModel.GiftDescription" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Winner count</label>
+                        <InputNumber class="form-control" @bind-Value="editModel.WinnerCount" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Description</label>
+                        <InputTextArea class="form-control" rows="4" @bind-Value="editModel.Description" />
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-primary" disabled="@isSaving">@(isSaving ? "Saving..." : "Save event")</button>
+                        <button class="btn btn-outline-secondary" type="button" @onclick="ResetForm">Reset</button>
+                    </div>
+                </EditForm>
+            </div>
+        </section>
+    </div>
+
+    <div class="col-lg-7">
+        <section class="card shadow-sm border-0">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h2 class="h4 mb-0">Events</h2>
+                    <button class="btn btn-outline-primary btn-sm" @onclick="LoadAsync">Refresh</button>
+                </div>
+
+                @if (events is null)
+                {
+                    <p>Loading events...</p>
+                }
+                else if (events.Count == 0)
+                {
+                    <p class="text-secondary mb-0">No giveaway events yet.</p>
+                }
+                else
+                {
+                    <div class="list-group list-group-flush">
+                        @foreach (var item in events)
+                        {
+                            <button type="button" class="list-group-item list-group-item-action @(selectedEvent?.Id == item.Id ? "active" : null)" @onclick="() => SelectEventAsync(item.Id)">
+                                <div class="d-flex justify-content-between">
+                                    <strong>@item.Name</strong>
+                                    <span class="badge text-bg-light">@item.State</span>
+                                </div>
+                                <div class="small text-secondary">@item.Location · @item.ScheduledAt.LocalDateTime:g</div>
+                                <div class="small text-secondary">Applications: @item.ApplicationCount · Winners: @item.WinnerCountSelected/@item.WinnerCount</div>
+                            </button>
+                        }
+                    </div>
+                }
+            </div>
+        </section>
+
+        @if (selectedEvent is not null)
+        {
+            <section class="card shadow-sm border-0 mt-4">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                        <div>
+                            <h2 class="h4 mb-1">@selectedEvent.Name</h2>
+                            <div class="text-secondary">@selectedEvent.Location · @selectedEvent.ScheduledAt.LocalDateTime:f</div>
+                        </div>
+                        <span class="badge text-bg-dark">@selectedEvent.State</span>
+                    </div>
+
+                    <p>@selectedEvent.Description</p>
+                    <p><strong>Gift:</strong> @selectedEvent.GiftDescription</p>
+
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <button class="btn btn-outline-success" disabled="@(selectedEvent.State is not GiveawayEventStateDto.Draft and not GiveawayEventStateDto.Closed || isRunningAction)" @onclick="OpenApplicationsAsync">Open applications</button>
+                        <button class="btn btn-outline-warning" disabled="@(selectedEvent.State != GiveawayEventStateDto.Open || isRunningAction)" @onclick="CloseApplicationsAsync">Close applications</button>
+                        <button class="btn btn-outline-primary" disabled="@(selectedEvent.State != GiveawayEventStateDto.Closed || isRunningAction)" @onclick="RunDrawAsync">Run draw</button>
+                        <button class="btn btn-outline-dark" disabled="@(selectedEvent.State != GiveawayEventStateDto.Drawn || isRunningAction)" @onclick="PublishWinnersAsync">Publish winners</button>
+                        <button class="btn btn-outline-secondary" disabled="@isRunningAction" @onclick="LoadSelectedEventAsync">Refresh details</button>
+                    </div>
+
+                    <div class="row g-4">
+                        <div class="col-md-6">
+                            <h3 class="h5">Applicants</h3>
+                            @if (applications.Count == 0)
+                            {
+                                <p class="text-secondary">No applications yet.</p>
+                            }
+                            else
+                            {
+                                <ul class="list-group">
+                                    @foreach (var applicant in applications)
+                                    {
+                                        <li class="list-group-item">
+                                            <div class="fw-semibold">@applicant.DisplayName</div>
+                                            <div class="small text-secondary">@applicant.Email</div>
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                        </div>
+                        <div class="col-md-6">
+                            <h3 class="h5">Winners</h3>
+                            @if (selectedEvent.Winners.Count == 0)
+                            {
+                                <p class="text-secondary">Draw not completed yet.</p>
+                            }
+                            else
+                            {
+                                <ol class="list-group list-group-numbered">
+                                    @foreach (var winner in selectedEvent.Winners)
+                                    {
+                                        <li class="list-group-item">
+                                            <div class="fw-semibold">@winner.DisplayName</div>
+                                            <div class="small text-secondary">@winner.Email</div>
+                                        </li>
+                                    }
+                                </ol>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </section>
+        }
+    </div>
+</div>
+
+@code {
+    private IReadOnlyList<GiveawayEventSummaryDto>? events;
+    private GiveawayEventDetailDto? selectedEvent;
+    private IReadOnlyList<AttendeeApplicationDto> applications = [];
+    private EditGiveawayEventModel editModel = new();
+    private DateTime scheduledDate = DateTime.Today.AddDays(7);
+    private bool isSaving;
+    private bool isRunningAction;
+    private string? errorMessage;
+    private Func<Task>? unsubscribe;
+
+    protected override async Task OnInitializedAsync()
+    {
+        scheduledDate = editModel.ScheduledAt.LocalDateTime.Date;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        await ExecuteAsync(async () =>
+        {
+            events = await ApiClient.ListEventsAsync() ?? [];
+            if (selectedEvent is not null && events.Any(item => item.Id == selectedEvent.Id))
+            {
+                await LoadSelectedEventAsync();
+            }
+        });
+    }
+
+    private async Task SaveAsync()
+    {
+        editModel.ScheduledAt = new DateTimeOffset(scheduledDate, TimeSpan.Zero);
+        isSaving = true;
+        await ExecuteAsync(async () =>
+        {
+            GiveawayEventDetailDto detail;
+            if (editModel.Id is Guid eventId)
+            {
+                detail = await ApiClient.UpdateEventAsync(eventId, editModel);
+            }
+            else
+            {
+                detail = await ApiClient.CreateEventAsync(editModel);
+            }
+
+            await LoadAsync();
+            await SelectEventAsync(detail.Id);
+            ResetForm();
+        });
+        isSaving = false;
+    }
+
+    private async Task SelectEventAsync(Guid eventId)
+    {
+        await ExecuteAsync(async () =>
+        {
+            selectedEvent = await ApiClient.GetEventAsync(eventId);
+            applications = await ApiClient.GetApplicationsAsync(eventId) ?? [];
+            if (selectedEvent is not null)
+            {
+                editModel = EditGiveawayEventModel.FromDetail(selectedEvent);
+                scheduledDate = editModel.ScheduledAt.LocalDateTime.Date;
+                unsubscribe = await HubClient.SubscribeAsync(selectedEvent.Id, async _ =>
+                {
+                    await LoadSelectedEventAsync();
+                    await LoadAsync();
+                    await InvokeAsync(StateHasChanged);
+                });
+            }
+        });
+    }
+
+    private Task LoadSelectedEventAsync() => selectedEvent is null ? Task.CompletedTask : SelectEventAsync(selectedEvent.Id);
+
+    private async Task OpenApplicationsAsync()
+    {
+        if (selectedEvent is null)
+        {
+            return;
+        }
+
+        await RunActionAsync(async () => await ApiClient.OpenApplicationsAsync(selectedEvent.Id));
+    }
+
+    private async Task CloseApplicationsAsync()
+    {
+        if (selectedEvent is null)
+        {
+            return;
+        }
+
+        await RunActionAsync(async () => await ApiClient.CloseApplicationsAsync(selectedEvent.Id));
+    }
+
+    private async Task RunDrawAsync()
+    {
+        if (selectedEvent is null)
+        {
+            return;
+        }
+
+        isRunningAction = true;
+        await ExecuteAsync(async () =>
+        {
+            await ApiClient.RunDrawAsync(selectedEvent.Id);
+            await LoadSelectedEventAsync();
+            await LoadAsync();
+        });
+        isRunningAction = false;
+    }
+
+    private async Task PublishWinnersAsync()
+    {
+        if (selectedEvent is null)
+        {
+            return;
+        }
+
+        await RunActionAsync(async () => await ApiClient.PublishWinnersAsync(selectedEvent.Id));
+    }
+
+    private async Task RunActionAsync(Func<Task<GiveawayEventDetailDto>> action)
+    {
+        isRunningAction = true;
+        await ExecuteAsync(async () =>
+        {
+            var detail = await action();
+            selectedEvent = detail;
+            applications = await ApiClient.GetApplicationsAsync(detail.Id) ?? [];
+            await LoadAsync();
+        });
+        isRunningAction = false;
+    }
+
+    private void ResetForm()
+    {
+        editModel = new EditGiveawayEventModel();
+        scheduledDate = editModel.ScheduledAt.LocalDateTime.Date;
+        errorMessage = null;
+    }
+
+    private async Task ExecuteAsync(Func<Task> operation)
+    {
+        try
+        {
+            errorMessage = null;
+            await operation();
+        }
+        catch (GiveawayApiException exception)
+        {
+            errorMessage = exception.Message;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (unsubscribe is not null)
+        {
+            await unsubscribe();
+        }
+    }
+}

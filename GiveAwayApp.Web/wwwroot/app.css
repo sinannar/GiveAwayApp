@@ -1,5 +1,6 @@
 html, body {
     font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    background: linear-gradient(180deg, #fbf7ff 0%, #f4f8ff 100%);
 }
 
 a, .btn-link {
@@ -18,6 +19,18 @@ a, .btn-link {
 
 .content {
     padding-top: 1.1rem;
+}
+
+.hero-card {
+    color: white;
+    background: linear-gradient(135deg, #5522a8 0%, #2551d3 45%, #0b7fc6 100%);
+    box-shadow: 0 1.5rem 3rem rgba(43, 57, 143, 0.18);
+}
+
+.info-card {
+    background: rgba(255, 255, 255, 0.78);
+    border: 1px solid rgba(68, 97, 202, 0.1);
+    box-shadow: 0 1rem 2rem rgba(61, 71, 113, 0.08);
 }
 
 h1:focus {
